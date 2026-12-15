@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scan Walkthroughs – Reachable CAD</title>
+<meta name="description" content="3D laser-scan walkthroughs by Reachable CAD Land Surveyors.">
+<style>
+  :root { --bg:#0d1015; --card:#141922; --line:#263040; --text:#e9edf3; --dim:#94a0b2; --acc:#f2b01e; }
+  * { box-sizing:border-box; min-width:0; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif; }
+  header { padding:28px 20px 8px; max-width:1240px; margin:0 auto; display:flex; align-items:center; gap:14px; }
+  header h1 { margin:0; font-size:clamp(24px,4vw,36px); line-height:1.1; }
+  header p { margin:4px 0 0; color:var(--dim); }
+  main { max-width:1240px; margin:0 auto; padding:16px 20px 40px; display:grid; grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr)); gap:16px; }
+  a.job { display:block; background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; color:inherit; text-decoration:none; }
+  a.job:hover, a.job:focus-visible { border-color:var(--acc); outline:none; }
+  .th { aspect-ratio:16/9; background:#0b0e13 center/cover no-repeat; }
+  .b { padding:12px 14px 14px; } .t { font-weight:600; } .m { color:var(--dim); font-size:14px; }
+  .go { display:inline-block; margin-top:10px; background:var(--acc); color:#17120a; font-weight:600; padding:8px 14px; border-radius:8px; font-size:14px; }
+  footer { max-width:1240px; margin:0 auto; padding:0 20px 30px; color:var(--dim); font-size:14px; }
+  footer a { color:var(--text); }
+  .empty { color:var(--dim); }
+</style>
+</head>
+<body>
+<header>
+  <svg width="44" height="44" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#141922"/><circle cx="32" cy="32" r="19" fill="none" stroke="#f2b01e" stroke-width="4"/><path d="M32 6v14M32 44v14M6 32h14M44 32h14" stroke="#e9edf3" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="32" r="5" fill="#f2b01e"/></svg>
+  <div><h1>Scan walkthroughs</h1><p>Step through 3D laser scans, look around in 360° and measure on the photos.</p></div>
+</header>
+<main id="list"><p class="empty">Loading…</p></main>
+<footer>Reachable CAD Land Surveyors · <a href="https://www.reachablecad.com">reachablecad.com</a></footer>
+<script>
+{
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  fetch('jobs.json').then((r) => r.json()).then((jobs) => {
+    document.getElementById('list').innerHTML = jobs.map((j) => `
+      <a class="job" href="${encodeURIComponent(j.folder)}/">
+        <div class="th" style="background-image:url('${encodeURIComponent(j.folder)}/thumb.jpg')"></div>
+        <div class="b"><div class="t">${esc(j.title)}</div>
+          <div class="m">${esc(j.date)} · ${Number(j.setups) || 0} setup${j.setups === 1 ? '' : 's'}</div>
+          <span class="go">Open walkthrough</span></div>
+      </a>`).join('') || '<p class="empty">No walkthroughs yet.</p>';
+  }).catch(() => { document.getElementById('list').innerHTML = '<p class="empty">Could not load the list.</p>'; });
+}
+</script>
+</body>
+</html>

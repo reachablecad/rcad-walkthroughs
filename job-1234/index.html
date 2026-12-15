@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Scan Walkthrough</title>
+<meta name="claude:search" content="A 3D laser-scan walkthrough viewer in the style of a virtual tour. Orbit a shaded point cloud, step between scanner setups inside 360-degree panoramas with smooth 3D transitions, and measure distances or drop coordinate points. Dark interface with setup list, minimap and measurement panel.">
+<style>
+  :root { --bg:#0d1015; --panel:rgba(17,21,28,.9); --line:#28303c; --text:#e9edf3; --dim:#97a3b4; --acc:#f2b01e; --ok:#3fbf7f; --warn:#e5534b; }
+  * { box-sizing:border-box; min-width:0; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--text); font:13px/1.4 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif; overflow:hidden; user-select:none; }
+  #c { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; outline:none; }
+  .panel { position:fixed; background:var(--panel); border:1px solid var(--line); border-radius:10px; backdrop-filter:blur(8px); }
+  #top { top:10px; left:10px; right:10px; display:flex; align-items:center; gap:6px; padding:6px 8px; flex-wrap:wrap; }
+  #title { font-weight:600; font-size:14px; margin-right:auto; display:flex; align-items:center; gap:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #title small { color:var(--dim); font-weight:400; }
+  button, select { background:#1b222d; color:var(--text); border:1px solid var(--line); border-radius:7px; padding:6px 10px; font:inherit; cursor:pointer; min-height:32px; }
+  button:hover, select:hover { border-color:#4b5668; }
+  button:focus-visible, select:focus-visible { outline:2px solid var(--acc); outline-offset:1px; }
+  button.on { background:var(--acc); color:#15110a; border-color:var(--acc); font-weight:600; }
+  .sep { width:1px; height:22px; background:var(--line); margin:0 2px; }
+  #back { display:none; }
+  #side { top:62px; left:10px; width:220px; max-height:calc(100% - 300px); overflow:auto; padding:6px; }
+  h4 { margin:2px 4px 6px; font-size:11px; letter-spacing:.04em; color:var(--dim); font-weight:600; }
+  .setup { display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; }
+  .setup:hover { background:#222a36; } .setup.cur { background:#2e2611; color:var(--acc); }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--ok); flex:none; } .dot.warn { background:var(--warn); }
+  #meas { top:62px; right:10px; width:300px; max-height:calc(100% - 140px); overflow:auto; padding:8px; display:none; }
+  .m { border-top:1px solid var(--line); padding:6px 4px; font-variant-numeric:tabular-nums; }
+  .m b { color:var(--acc); } .r { display:flex; justify-content:space-between; gap:8px; } .k { color:var(--dim); }
+  .m .x { background:none; border:0; color:var(--dim); padding:0 4px; min-height:0; }
+  #mini { bottom:10px; left:10px; width:210px; height:210px; overflow:hidden; }
+  #mini canvas { width:100%; height:100%; display:block; cursor:pointer; }
+  #status { bottom:10px; left:230px; right:10px; padding:6px 10px; font-variant-numeric:tabular-nums; color:var(--dim); display:flex; gap:14px; flex-wrap:wrap; min-height:32px; align-items:center; }
+  #status b { color:var(--text); font-weight:600; }
+  #settings { top:62px; right:10px; width:260px; padding:10px; display:none; }
+  #settings label { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:6px 0; }
+  #load { position:fixed; inset:0; display:flex; flex-direction:column; gap:12px; align-items:center; justify-content:center; background:var(--bg); z-index:9; color:var(--dim); font-size:14px; }
+  #bar { width:min(360px,70vw); height:4px; background:#1e2530; border-radius:2px; overflow:hidden; } #bar i { display:block; height:100%; width:0; background:var(--acc); transition:width .15s; }
+  #toast { position:fixed; left:50%; bottom:60px; transform:translateX(-50%); padding:8px 14px; display:none; z-index:5; }
+  @media (max-width:760px) { #side { display:none; } #mini { width:120px; height:120px; } #status { left:140px; font-size:11px; } #meas, #settings { left:10px; right:10px; width:auto; top:auto; bottom:140px; max-height:40%; } .hide-sm { display:none; } }
+  @media (prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none!important; } }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./lib/three.module.js", "three/addons/": "./lib/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="c" tabindex="0"></canvas>
+<div id="load"><div id="loadMsg">Loading walkthrough…</div><div id="bar"><i></i></div></div>
+
+<div id="top" class="panel">
+  <button id="back" title="Back to job library">← Library</button>
+  <div id="title"><span id="tname">Scan Walkthrough</span><small id="crs"></small></div>
+  <button id="bOverview" title="Overview (O)">Overview</button>
+  <button id="bWalk" title="Walkthrough (W)">Walkthrough</button>
+  <span class="sep hide-sm"></span>
+  <button id="bMeasure" title="Measure distance (M)">Measure</button>
+  <button id="bPoint" title="Drop a coordinate point (K)">Point</button>
+  <button id="bPts" class="hide-sm" title="Show the point cloud over the panorama (P)">Points</button>
+  <select id="units" title="Display units"><option value="m">Meters</option><option value="usft">US survey ft</option><option value="ft">Int'l ft</option></select>
+  <button id="bSet" title="Display settings">⚙</button>
+  <button id="bFull" class="hide-sm" title="Full screen (F)">⛶</button>
+</div>
+
+<div id="side" class="panel"><h4>Setups</h4><div id="list"></div></div>
+<div id="meas" class="panel">
+  <h4 class="r"><span>Measurements</span><span><button id="bCopy" style="padding:2px 8px;min-height:0">Copy CSV</button> <button id="bClear" style="padding:2px 8px;min-height:0">Clear</button></span></h4>
+  <div id="mlist"></div>
+</div>
+<div id="settings" class="panel">
+  <h4>Display</h4>
+  <label>Point detail <select id="budget"><option value="800000">Low</option><option value="2500000" selected>Medium</option><option value="5000000">High</option><option value="100000000">All</option></select></label>
+  <label>Point size <input id="psize" type="range" min="0.5" max="3" step="0.1" value="1.2"></label>
+  <label>Edge shading <input id="edl" type="checkbox" checked></label>
+  <label>Smooth 3D transitions <input id="morph" type="checkbox" checked></label>
+  <label>Field of view <input id="fov" type="range" min="40" max="100" step="1" value="75"></label>
+  <div class="k" id="perf" style="margin-top:8px"></div>
+</div>
+<div id="mini" class="panel"><canvas id="mc" width="420" height="420"></canvas></div>
+<div id="status" class="panel"><span id="sSetup"></span><span id="sXYZ"></span><span id="sNote"></span></div>
+<div id="toast" class="panel"></div>
+
+<script type="module" src="./viewer.js"></script>
+</body>
+</html>
